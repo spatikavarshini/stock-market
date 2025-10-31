@@ -1,0 +1,1 @@
+# Stock Predictor Django Project
