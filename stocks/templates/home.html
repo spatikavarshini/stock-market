@@ -4,37 +4,98 @@
 {% block content %}
 <div class="hero-section text-center mb-5">
     <h1 class="display-4"><i class="fas fa-chart-line"></i> Stock Price Predictor</h1>
-    <p class="lead">Predict future stock prices using Machine Learning</p>
-    <a href="{% url 'stocks:prediction' %}" class="btn btn-primary btn-lg">
-        <i class="fas fa-magic"></i> Start Predicting
-    </a>
+    <p class="lead">Predict future stock prices using Machine Learning & Real-time Data</p>
+    <div class="mt-4">
+        <a href="{% url 'stocks:prediction' %}" class="btn btn-primary btn-lg me-2">
+            <i class="fas fa-magic"></i> Start Predicting
+        </a>
+        <a href="{% url 'stocks:ticker_info' %}" class="btn btn-outline-light btn-lg">
+            <i class="fas fa-search"></i> Browse Tickers
+        </a>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-database fa-2x text-primary mb-2"></i>
+                <h4>{{ tickers|length }}+</h4>
+                <p class="text-muted mb-0">Available Stocks</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-chart-line fa-2x text-success mb-2"></i>
+                <h4>Real-time</h4>
+                <p class="text-muted mb-0">Price Updates</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-brain fa-2x text-warning mb-2"></i>
+                <h4>ML Powered</h4>
+                <p class="text-muted mb-0">Predictions</p>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div class="row mb-4">
     <div class="col-md-12">
-        <h2 class="mb-4">Popular Stocks - Real-Time Prices</h2>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2><i class="fas fa-fire"></i> Popular Stocks</h2>
+            <a href="{% url 'stocks:ticker_info' %}" class="btn btn-sm btn-outline-primary">
+                View All <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
         <div class="row">
             {% for ticker in tickers %}
             <div class="col-md-6 col-lg-4 mb-4">
                 <div class="card stock-card h-100">
                     <div class="card-body">
-                        <h5 class="card-title">{{ ticker.symbol }}</h5>
-                        <p class="card-text text-muted">{{ ticker.name }}</p>
-                        <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
                             <div>
-                                <small class="text-muted">Current Price</small>
-                                <h4 class="text-success mb-0">${{ ticker.current_price|floatformat:2 }}</h4>
+                                <h5 class="card-title mb-1">{{ ticker.symbol }}</h5>
+                                <p class="card-text text-muted small mb-0">{{ ticker.name|truncatewords:4 }}</p>
                             </div>
+                            <span class="badge bg-primary">{{ ticker.country }}</span>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <small class="text-muted d-block">Current Price</small>
+                            <h3 class="text-success mb-0">
+                                {% if ticker.current_price > 0 %}
+                                    ${{ ticker.current_price|floatformat:2 }}
+                                {% else %}
+                                    <span class="text-muted small">Loading...</span>
+                                {% endif %}
+                            </h3>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <span class="badge bg-info me-1">{{ ticker.sector|truncatewords:2 }}</span>
+                            <span class="badge bg-secondary">{{ ticker.industry|truncatewords:2 }}</span>
+                        </div>
+                        
+                        {% if ticker.market_cap > 0 %}
+                        <div class="mb-3">
+                            <small class="text-muted">Market Cap:</small>
+                            <strong>${{ ticker.market_cap|floatformat:0 }}</strong>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="d-grid gap-2">
                             <a href="{% url 'stocks:prediction' %}?ticker={{ ticker.symbol }}" 
-                               class="btn btn-sm btn-outline-primary">
-                                Predict
+                               class="btn btn-primary btn-sm">
+                                <i class="fas fa-chart-line"></i> Predict
                             </a>
                         </div>
-                        <hr>
-                        <small class="text-muted">
-                            <strong>Sector:</strong> {{ ticker.sector }}<br>
-                            <strong>Industry:</strong> {{ ticker.industry }}
-                        </small>
                     </div>
                 </div>
             </div>
@@ -43,13 +104,61 @@
     </div>
 </div>
 
+<!-- Recent Predictions -->
+{% if recent_predictions %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0"><i class="fas fa-history"></i> Recent Predictions</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Ticker</th>
+                                <th>Days Predicted</th>
+                                <th>Created At</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pred in recent_predictions %}
+                            <tr>
+                                <td><strong>{{ pred.ticker }}</strong></td>
+                                <td>{{ pred.days_ahead }} days</td>
+                                <td>{{ pred.created_at|date:"Y-m-d H:i" }}</td>
+                                <td>
+                                    <a href="{% url 'stocks:prediction' %}?ticker={{ pred.ticker }}" 
+                                       class="btn btn-sm btn-outline-primary">
+                                        View
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-center mt-3">
+                    <a href="{% url 'stocks:prediction_history' %}" class="btn btn-sm btn-outline-secondary">
+                        View All History <i class="fas fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Features Section -->
 <div class="row">
     <div class="col-md-4 mb-4">
         <div class="card feature-card text-center h-100">
             <div class="card-body">
                 <i class="fas fa-database fa-3x text-primary mb-3"></i>
-                <h5 class="card-title">Real-Time Data</h5>
-                <p class="card-text">Fetch live stock prices using Yahoo Finance API</p>
+                <h5 class="card-title">Comprehensive Data</h5>
+                <p class="card-text">Access thousands of stocks from multiple exchanges with real-time pricing</p>
             </div>
         </div>
     </div>
@@ -58,7 +167,7 @@
             <div class="card-body">
                 <i class="fas fa-brain fa-3x text-success mb-3"></i>
                 <h5 class="card-title">ML Predictions</h5>
-                <p class="card-text">Linear Regression model for accurate predictions</p>
+                <p class="card-text">Linear Regression model trained on historical data for accurate predictions</p>
             </div>
         </div>
     </div>
@@ -67,9 +176,17 @@
             <div class="card-body">
                 <i class="fas fa-chart-bar fa-3x text-warning mb-3"></i>
                 <h5 class="card-title">Visual Analytics</h5>
-                <p class="card-text">Interactive charts showing trends and predictions</p>
+                <p class="card-text">Interactive charts showing real-time data and future predictions</p>
             </div>
         </div>
     </div>
+</div>
+
+<!-- Info Alert -->
+<div class="alert alert-info" role="alert">
+    <h5 class="alert-heading"><i class="fas fa-info-circle"></i> How It Works</h5>
+    <p>Our stock predictor uses historical price data to train a machine learning model that can forecast future prices. Simply select a stock ticker, choose how many days ahead you want to predict, and let our AI do the rest!</p>
+    <hr>
+    <p class="mb-0"><strong>Note:</strong> Predictions are based on historical patterns and should not be the sole basis for investment decisions.</p>
 </div>
 {% endblock %}

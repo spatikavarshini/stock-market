@@ -14,9 +14,16 @@
                     <div class="mb-3">
                         <label for="ticker" class="form-label">Stock Ticker</label>
                         <input type="text" class="form-control" id="ticker" name="ticker" 
-                               placeholder="e.g., AAPL, GOOGL" required 
-                               value="{{ ticker|default:'' }}">
-                        <small class="form-text text-muted">Enter valid stock symbol</small>
+                               placeholder="e.g., AAPL, GOOGL, MSFT" required 
+                               value="{{ ticker|default:'' }}" list="ticker-suggestions">
+                        <datalist id="ticker-suggestions">
+                            <option value="AAPL">Apple Inc.</option>
+                            <option value="GOOGL">Alphabet Inc.</option>
+                            <option value="MSFT">Microsoft Corp.</option>
+                            <option value="AMZN">Amazon.com Inc.</option>
+                            <option value="TSLA">Tesla Inc.</option>
+                        </datalist>
+                        <small class="form-text text-muted">Enter valid stock symbol from any exchange</small>
                     </div>
                     <div class="mb-3">
                         <label for="days" class="form-label">Days to Predict</label>
@@ -28,6 +35,14 @@
                         <i class="fas fa-chart-line"></i> Generate Prediction
                     </button>
                 </form>
+                
+                <hr>
+                
+                <div class="text-center">
+                    <a href="{% url 'stocks:ticker_info' %}" class="btn btn-outline-secondary btn-sm w-100">
+                        <i class="fas fa-search"></i> Browse All Tickers
+                    </a>
+                </div>
             </div>
         </div>
 
@@ -43,6 +58,7 @@
                 <p class="mb-2"><strong>Sector:</strong> {{ info.sector|default:"N/A" }}</p>
                 <p class="mb-2"><strong>Industry:</strong> {{ info.industry|default:"N/A" }}</p>
                 <p class="mb-2"><strong>Currency:</strong> {{ info.currency|default:"USD" }}</p>
+                <p class="mb-2"><strong>Exchange:</strong> {{ info.exchange|default:"N/A" }}</p>
                 {% if score %}
                 <p class="mb-2"><strong>Model Accuracy:</strong> 
                     <span class="badge bg-success">{{ score }}%</span>
@@ -50,6 +66,57 @@
                 {% endif %}
             </div>
         </div>
+
+        {% if stats %}
+        <div class="card mt-4">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="fas fa-chart-pie"></i> Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <small class="text-muted">Day High/Low</small>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-success">${{ stats.day_high|floatformat:2 }}</span>
+                        <span class="text-danger">${{ stats.day_low|floatformat:2 }}</span>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <small class="text-muted">52 Week Range</small>
+                    <div class="d-flex justify-content-between">
+                        <span>${{ stats.52_week_low|floatformat:2 }}</span>
+                        <span>${{ stats.52_week_high|floatformat:2 }}</span>
+                    </div>
+                </div>
+                {% if stats.pe_ratio != 'N/A' %}
+                <div class="mb-2">
+                    <small class="text-muted">P/E Ratio</small>
+                    <div><strong>{{ stats.pe_ratio|floatformat:2 }}</strong></div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if show_results and total_change %}
+        <div class="card mt-4">
+            <div class="card-header {% if prediction_direction == 'up' %}bg-success{% else %}bg-danger{% endif %} text-white">
+                <h5 class="mb-0"><i class="fas fa-arrow-{% if prediction_direction == 'up' %}up{% else %}down{% endif %}"></i> Prediction Summary</h5>
+            </div>
+            <div class="card-body text-center">
+                <h6>Expected Change</h6>
+                <h3 class="{% if prediction_direction == 'up' %}text-success{% else %}text-danger{% endif %}">
+                    {% if prediction_direction == 'up' %}+{% endif %}${{ total_change|floatformat:2 }}
+                </h3>
+                <p class="mb-0">
+                    <span class="badge {% if prediction_direction == 'up' %}bg-success{% else %}bg-danger{% endif %}">
+                        {% if prediction_direction == 'up' %}+{% endif %}{{ total_change_percent|floatformat:2 }}%
+                    </span>
+                </p>
+                <hr>
+                <small class="text-muted">Over {{ days }} days</small>
+            </div>
+        </div>
+        {% endif %}
 
         {% if qr_code_url %}
         <div class="card mt-4">
@@ -75,13 +142,13 @@
                 <div class="row">
                     <!-- Real-Time Chart (Left) -->
                     <div class="col-md-6">
-                        <h6 class="text-center mb-3">Real-Time Price (Today)</h6>
-                        <canvas id="realtimeChart"></canvas>
+                        <h6 class="text-center mb-3">Recent Price Activity</h6>
+                        <canvas id="realtimeChart" style="max-height: 300px;"></canvas>
                     </div>
                     <!-- Prediction Chart (Right) -->
                     <div class="col-md-6">
                         <h6 class="text-center mb-3">Predicted Prices (Next {{ days }} Days)</h6>
-                        <canvas id="predictionChart"></canvas>
+                        <canvas id="predictionChart" style="max-height: 300px;"></canvas>
                     </div>
                 </div>
             </div>
@@ -89,7 +156,7 @@
 
         <div class="card">
             <div class="card-header bg-warning text-dark">
-                <h5 class="mb-0"><i class="fas fa-table"></i> Predicted Prices</h5>
+                <h5 class="mb-0"><i class="fas fa-table"></i> Detailed Predictions</h5>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -98,6 +165,8 @@
                             <tr>
                                 <th>Date</th>
                                 <th>Predicted Price</th>
+                                <th>Change</th>
+                                <th>Change %</th>
                                 <th>Day</th>
                             </tr>
                         </thead>
@@ -105,8 +174,14 @@
                             {% for pred in predictions %}
                             <tr>
                                 <td>{{ pred.date }}</td>
-                                <td class="text-success fw-bold">${{ pred.price|floatformat:2 }}</td>
-                                <td>Day {{ forloop.counter }}</td>
+                                <td class="fw-bold">${{ pred.price|floatformat:2 }}</td>
+                                <td class="{% if pred.change > 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {% if pred.change > 0 %}+{% endif %}${{ pred.change|floatformat:2 }}
+                                </td>
+                                <td class="{% if pred.change_percent > 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {% if pred.change_percent > 0 %}+{% endif %}{{ pred.change_percent|floatformat:2 }}%
+                                </td>
+                                <td><span class="badge bg-primary">Day {{ forloop.counter }}</span></td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -114,12 +189,22 @@
                 </div>
             </div>
         </div>
+
+        <div class="alert alert-warning mt-3" role="alert">
+            <h6 class="alert-heading"><i class="fas fa-exclamation-triangle"></i> Disclaimer</h6>
+            <p class="mb-0 small">These predictions are based on historical data and machine learning models. They should not be used as the sole basis for investment decisions. Always do your own research and consult with financial advisors.</p>
+        </div>
         {% else %}
         <div class="card">
             <div class="card-body text-center py-5">
                 <i class="fas fa-chart-line fa-5x text-muted mb-4"></i>
                 <h4>Enter Ticker and Days to Generate Predictions</h4>
                 <p class="text-muted">Use the form on the left to start predicting stock prices</p>
+                <div class="mt-4">
+                    <a href="{% url 'stocks:ticker_info' %}" class="btn btn-primary">
+                        <i class="fas fa-search"></i> Browse Available Tickers
+                    </a>
+                </div>
             </div>
         </div>
         {% endif %}
@@ -147,20 +232,27 @@ new Chart(ctxRealtime, {
     data: {
         labels: realtimeLabels,
         datasets: [{
-            label: 'Real-Time Price (USD)',
+            label: 'Price (USD)',
             data: realtimePrices,
             borderColor: 'rgb(75, 192, 192)',
             backgroundColor: 'rgba(75, 192, 192, 0.2)',
             tension: 0.4,
-            fill: true
+            fill: true,
+            pointRadius: 3,
+            pointHoverRadius: 5
         }]
     },
     options: {
         responsive: true,
+        maintainAspectRatio: true,
         plugins: {
             legend: {
                 display: true,
                 position: 'top'
+            },
+            tooltip: {
+                mode: 'index',
+                intersect: false,
             }
         },
         scales: {
@@ -188,15 +280,33 @@ new Chart(ctxPrediction, {
             borderColor: 'rgb(255, 99, 132)',
             backgroundColor: 'rgba(255, 99, 132, 0.2)',
             tension: 0.4,
-            fill: true
+            fill: true,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            borderWidth: 2
         }]
     },
     options: {
         responsive: true,
+        maintainAspectRatio: true,
         plugins: {
             legend: {
                 display: true,
                 position: 'top'
+            },
+            tooltip: {
+                mode: 'index',
+                intersect: false,
+                callbacks: {
+                    label: function(context) {
+                        let label = context.dataset.label || '';
+                        if (label) {
+                            label += ': ';
+                        }
+                        label += '$' + context.parsed.y.toFixed(2);
+                        return label;
+                    }
+                }
             }
         },
         scales: {

@@ -3,11 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Stock Price Predictor - Predict future stock prices using Machine Learning">
+    <meta name="keywords" content="stock prediction, machine learning, stock market, price forecast">
     <title>{% block title %}Stock Price Predictor{% endblock %}</title>
+    
+    <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom CSS -->
     {% load static %}
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    
+    {% block extra_css %}{% endblock %}
 </head>
 <body>
     <!-- Navigation -->
@@ -22,13 +32,47 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'stocks:home' %}">Home</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" 
+                           href="{% url 'stocks:home' %}">
+                            <i class="fas fa-home"></i> Home
+                        </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'stocks:prediction' %}">Predict</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'prediction' %}active{% endif %}" 
+                           href="{% url 'stocks:prediction' %}">
+                            <i class="fas fa-magic"></i> Predict
+                        </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'stocks:ticker_info' %}">Tickers</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'ticker_info' %}active{% endif %}" 
+                           href="{% url 'stocks:ticker_info' %}">
+                            <i class="fas fa-list"></i> Tickers
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.resolver_match.url_name == 'prediction_history' %}active{% endif %}" 
+                           href="{% url 'stocks:prediction_history' %}">
+                            <i class="fas fa-history"></i> History
+                        </a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" 
+                           data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-cog"></i> More
+                        </a>
+                        <ul class="dropdown-menu" aria-labelledby="navbarDropdown">
+                            <li>
+                                <a class="dropdown-item" href="/admin/" target="_blank">
+                                    <i class="fas fa-user-shield"></i> Admin Panel
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#aboutModal">
+                                    <i class="fas fa-info-circle"></i> About
+                                </a>
+                            </li>
+                        </ul>
                     </li>
                 </ul>
             </div>
@@ -40,6 +84,7 @@
         <div class="container mt-3">
             {% for message in messages %}
                 <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                    <i class="fas fa-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-circle{% elif message.tags == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i>
                     {{ message }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
@@ -53,12 +98,124 @@
     </main>
 
     <!-- Footer -->
-    <footer class="bg-dark text-white text-center py-3 mt-5">
-        <p class="mb-0">&copy; 2024 Stock Price Predictor | Built with Django & ML</p>
+    <footer class="text-white text-center py-4 mt-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <h5><i class="fas fa-chart-line"></i> Stock Predictor</h5>
+                    <p class="small">AI-powered stock price predictions using machine learning</p>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <h6>Quick Links</h6>
+                    <ul class="list-unstyled">
+                        <li><a href="{% url 'stocks:home' %}" class="text-white text-decoration-none">Home</a></li>
+                        <li><a href="{% url 'stocks:prediction' %}" class="text-white text-decoration-none">Make Prediction</a></li>
+                        <li><a href="{% url 'stocks:ticker_info' %}" class="text-white text-decoration-none">Browse Tickers</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <h6>Technology</h6>
+                    <p class="small">
+                        Built with Django, scikit-learn, yfinance, and Chart.js
+                    </p>
+                </div>
+            </div>
+            <hr class="bg-white">
+            <p class="mb-0">&copy; 2024 Stock Price Predictor | Built with <i class="fas fa-heart text-danger"></i> for Education</p>
+            <p class="small text-muted mt-2">
+                <i class="fas fa-exclamation-triangle"></i> Disclaimer: For educational purposes only. Not financial advice.
+            </p>
+        </div>
     </footer>
 
+    <!-- About Modal -->
+    <div class="modal fade" id="aboutModal" tabindex="-1" aria-labelledby="aboutModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="aboutModalLabel">
+                        <i class="fas fa-info-circle"></i> About Stock Predictor
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <h6>What is Stock Predictor?</h6>
+                    <p>
+                        Stock Predictor is a web application that uses machine learning to forecast future stock prices. 
+                        It leverages historical price data and linear regression algorithms to generate predictions.
+                    </p>
+                    
+                    <h6>How It Works</h6>
+                    <ol>
+                        <li>Enter a stock ticker symbol (e.g., AAPL, GOOGL)</li>
+                        <li>Choose prediction timeframe (1-30 days)</li>
+                        <li>Our ML model analyzes historical data</li>
+                        <li>View predictions with interactive charts</li>
+                    </ol>
+                    
+                    <h6>Features</h6>
+                    <ul>
+                        <li><i class="fas fa-check text-success"></i> Real-time stock data from Yahoo Finance</li>
+                        <li><i class="fas fa-check text-success"></i> Machine learning predictions</li>
+                        <li><i class="fas fa-check text-success"></i> Interactive visualizations</li>
+                        <li><i class="fas fa-check text-success"></i> Comprehensive stock database</li>
+                        <li><i class="fas fa-check text-success"></i> QR code sharing</li>
+                    </ul>
+                    
+                    <h6>Technology Stack</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <ul class="list-unstyled">
+                                <li><i class="fab fa-python"></i> Python & Django</li>
+                                <li><i class="fas fa-brain"></i> scikit-learn</li>
+                                <li><i class="fas fa-chart-line"></i> Chart.js</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <ul class="list-unstyled">
+                                <li><i class="fas fa-database"></i> Yahoo Finance API</li>
+                                <li><i class="fab fa-bootstrap"></i> Bootstrap 5</li>
+                                <li><i class="fas fa-table"></i> pandas & numpy</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-warning mt-3">
+                        <i class="fas fa-exclamation-triangle"></i> 
+                        <strong>Important:</strong> This application is for educational purposes only. 
+                        Predictions should not be used as the sole basis for investment decisions.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <a href="{% url 'stocks:prediction' %}" class="btn btn-primary">Start Predicting</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <!-- Custom JS -->
     {% block extra_js %}{% endblock %}
+    
+    <script>
+        // Auto-hide alerts after 5 seconds
+        document.addEventListener('DOMContentLoaded', function() {
+            const alerts = document.querySelectorAll('.alert:not(.alert-dismissible)');
+            alerts.forEach(function(alert) {
+                setTimeout(function() {
+                    alert.style.opacity = '0';
+                    setTimeout(function() {
+                        alert.remove();
+                    }, 300);
+                }, 5000);
+            });
+        });
+    </script>
 </body>
 </html>
